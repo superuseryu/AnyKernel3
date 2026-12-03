@@ -16,6 +16,7 @@ supported.vendorpatchlevels=
 '; }
 
 boot_attributes() {
+  [ -d "$RAMDISK" ] || return 0
   set_perm_recursive 0 0 755 644 $RAMDISK/*
   set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin
 }
@@ -110,14 +111,14 @@ select_image() {
 select_image
 
 # Report the kernel version baked into the selected image.
-version_line=$(strings "$AKHOME/Image" 2>/dev/null | grep -m1 '^Linux version ')
+version_line=$(strings "$AKHOME/Image" 2>/dev/null | grep -m1 '^Linux version [0-9]')
 [ -n "$version_line" ] && ui_print "  $version_line"
 
-if [ -L "/dev/block/bootdevice/by-name/init_boot_a" ] || \
-   [ -L "/dev/block/by-name/init_boot_a" ]; then
-  split_boot
-  flash_boot
-else
-  dump_boot
-  write_boot
+split_boot
+# boot on this device carries no ramdisk (RAMDISK_SZ=0), so only unpack and
+# repack one when it is really there.
+if [ -f "$SPLITIMG/ramdisk.cpio" ] || ls "$SPLITIMG"/ramdisk.cpio.* >/dev/null 2>&1; then
+  unpack_ramdisk
+  repack_ramdisk
 fi
+flash_boot
